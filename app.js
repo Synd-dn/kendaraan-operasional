@@ -94,7 +94,7 @@ function kml(){
  $('yh').textContent=r?N(r,1)+' km per liter':'';$('yp').hidden=!r||!!e;return e?0:r}
 function fuel(){kml();
  const a=num('ka'),b=num('kb'),l=num('fl'),h=num('fh'),d=b-a,j=$('fj').value,x=fx(),nm=mo?(MOT[ms]?MOT[ms].plat+', motor':'Motor'):sel?REC[sel].plat+', '+V[v].n:V[v].t+', ukuran umum';
- let e='',w='';if(!(l>0))e='Km per liter harus lebih dari 0.';else if(!(h>0))e='Harga per liter harus lebih dari 0.';else if(a<0||b<0)e='Km tidak boleh minus.';else if(isNaN(a)||isNaN(b))w='Isi km awal dan km akhir hari ini untuk melihat hasilnya.';else if(d<=0)e='Km akhir harus lebih besar dari km awal.';else if(d>500)w='Jaraknya lebih dari 500 km sehari. Cek lagi angka km-nya.';
+ let e='',w='';if(!(l>0))e='Km per liter harus lebih dari 0.';else if(!(h>0))e='Harga per liter harus lebih dari 0.';else if(a<0||b<0)e='Km tidak boleh minus.';else if(isNaN(a)||isNaN(b))w='Isi km awal dan km akhir.';else if(d<=0)e='Km akhir harus lebih besar dari km awal.';else if(d>500)w='Jaraknya lebih dari 500 km sehari. Cek lagi angka km-nya.';
  $('fe').textContent=e||w;$('fe').style.color=e||d>500?'':'var(--mut)';$('ft').textContent=nm;
  const ok=!e&&d>0,q=d/l;$('fr').textContent=ok?'Rp'+N(Math.round(q*h)):'–';$('fd').textContent=ok?N(d,1)+' km':'–';$('fq2').textContent=ok?N(q,1)+' liter':'–';$('fk').textContent=l>0&&h>0?'Rp'+N(Math.round(h/l)):'–';
  $('fx').textContent=ok?N(d,1)+' km ÷ '+N(l,2)+' km per liter = '+N(q,2)+' liter × Rp'+N(h)+' = Rp'+N(Math.round(q*h)):'';$('fp').hidden=!ok;$('mf').hidden=!mo;$('md').hidden=!mo||!MOT[ms];$('md').textContent=marm&&MOT[ms]?'Ya, hapus '+MOT[ms].plat:'Hapus motor';const ch=x.kml!==l||x.bbm!==j,mc=mo&&(!MOT[ms]||ch||$('mp').value!==MOT[ms].plat||$('mn').value!==MOT[ms].cat);$('fs').hidden=!(l>0&&(mo?mc:sel&&ch));$('fs').textContent=mo?(MOT[ms]?'Simpan perubahan':'Simpan motor'):sel?'Simpan km per liter dan BBM '+REC[sel].plat:'';
@@ -119,7 +119,7 @@ function draw(){save();info();fuel();
  $('now').textContent='±'+N(R(n));$('max').textContent='±'+N(R(Math.min(a,b)));
  $('vt').textContent=N(full*h/1e6,2)+' dari '+N(full/1e6,2)+' m³';$('vb').style.width=h*100+'%';
  $('wt').textContent=N(kg)+' dari '+N(lim)+' kg';$('wb').style.width=Math.min(100,kg/lim*100)+'%';$('wb').style.background=over?'var(--red)':'';
- $('st').style.color=over?'var(--red)':'';$('st').textContent=over?'Kelebihan '+N(Math.ceil(kg-lim))+' kg. Kurangi muatan.':'Berat masih di bawah batas. Yang mentok duluan: '+(a<=b?'ruang.':'berat.');
+ $('st').style.color=over?'var(--red)':'';$('st').textContent=over?'Kelebihan '+N(Math.ceil(kg-lim))+' kg. Kurangi muatan.':a<=b?'Penuh karena ruang, berat masih di bawah batas.':'Mentok di berat, ruang masih sisa.';
  pic(L,W,T,h,pv,vo);
  const cap=c=>{const [l,w1,t,f,g,b1,x,d]=c.map(Number),r=l*w1*t*f/100/vo,m=(g-b1-x-d)/w,y=Math.min(r,m);return{x:y>0?y:0,t:N(l*w1*t/1e6,1)+' m³, '+N(g-b1-x-d)+' kg',l:r<=m?'ruang':'berat'}};
  const mx=car.map(cap),sb=[...document.querySelectorAll('#cs button')],sx=sb.map(e=>cap(e.dataset.i===sel?now().c:REC[e.dataset.i].c)),tm=Math.max(...[...mx,...sx].map(o=>o.x));
@@ -176,7 +176,7 @@ function list(){
  $('ml').innerHTML=ma.map(i=>{const r=MOT[i];return`<button type="button" data-i="${esc(i)}" data-q="${esc((i+r.cat).toUpperCase().replace(/\s/g,''))}"><b>${esc(r.plat)}</b><span>Motor</span><small>${r.x.kml?N(r.x.kml,1)+' km per liter, '+esc(r.x.bbm||''):'Km per liter belum diisi'}${r.cat?'<br>'+esc(r.cat):''}</small></button>`}).join('');
  document.querySelectorAll('#ml button').forEach(b=>b.onclick=()=>mopen(b.dataset.i));
  $('fw').hidden=tot<6;if(tot<6)$('fq').value='';filt();
- if(ready)$('se').textContent=tot?'':bz()?'Belum ada. Mobil dan truk disimpan dari menu Kapasitas. Motor bisa disimpan langsung di sini.':'Belum ada. Isi data kendaraan di menu Kapasitas, lalu tekan Simpan kendaraan. Platnya akan muncul di sini.';
+ if(ready)$('se').textContent=tot?'':bz()?'Belum ada plat tersimpan. Mobil dan truk disimpan dari menu Kapasitas.':'Belum ada plat tersimpan.';
 }
 $('fq').oninput=filt;
 $('cp').onclick=async()=>{try{await navigator.clipboard.writeText($('rp').textContent);$('cm').textContent='Ringkasan tersalin. Tinggal tempel di WhatsApp.'}catch(e){$('rd').open=true;getSelection().selectAllChildren($('rp'));$('cm').textContent='Belum bisa menyalin otomatis. Teksnya sudah ditandai, salin manual.'}};
