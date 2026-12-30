@@ -1,6 +1,6 @@
 # Kendaraan operasional
 
-Satu aplikasi web (PWA) untuk iPhone, Android, dan komputer. Isinya kapasitas paket per trip dan bensin harian.
+Satu aplikasi web (PWA) untuk iPhone, Android, dan komputer. Isinya kapasitas paket, bensin harian, trip mobil pickup dengan foto, qty scan tim, dan report.
 
 ## Pasang ke GitHub Pages
 
@@ -23,15 +23,20 @@ Jangan dibuka dengan klik dua kali pada `index.html`. Pemasangan dan mode offlin
 |---|---|
 | `index.html` | Tampilan |
 | `app.js` | Rumus dan interaksi |
-| `data.js` | Simpan dan baca data |
+| `server.js` | Alamat Google Sheets |
+| `jaringan.js` | Kirim dan ambil data dari Google Sheets |
+| `data.js` | Simpan dan baca data di perangkat |
+| `trip.js` | Menu Trip |
+| `pin.js` | Kunci PIN |
+| `laporan.js` | Membuat file Excel dan gambar |
 | `cadangan.js` | Unduh dan pulihkan data |
 | `sw.js` | Mode offline |
 | `manifest.webmanifest` | Nama, ikon, dan warna aplikasi |
 
-`app.js` tidak tahu data disimpan di mana. Itu sebabnya nanti pindah ke Firebase cukup dengan mengganti `data.js`.
-
 ## Yang perlu diingat
 
-- Data tersimpan **per perangkat**. HP dan laptop tidak otomatis sama.
-- Data hilang kalau data browser dihapus. Unduh cadangan secara rutin.
-- Jangan upload file cadangan ke GitHub karena berisi plat nomor.
+- Alamat Google Sheets diisi di `server.js`. Setelah itu semua HP memakai data yang sama, dan foto masuk ke Google Drive.
+- PIN dicek di Google Sheets. Jangan menulis PIN di file mana pun di sini.
+- Trip dan qty yang belum terkirim menunggu di HP. Jangan hapus aplikasi atau data browser sebelum semuanya terkirim.
+- Jangan upload file cadangan ke GitHub karena berisi nama dan plat nomor.
+- Upload semua file sekaligus setiap ada versi baru.

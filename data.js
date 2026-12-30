@@ -50,6 +50,7 @@
   });
 
   window.bukaData = async () => {
+    if (window.SRV) return window.SRV.db; // tersambung ke Google Sheets
     localStorage.setItem(KUNCI + '-tes', '1');
     localStorage.removeItem(KUNCI + '-tes');
     navigator.storage?.persist?.(); // minta browser tidak menghapus data

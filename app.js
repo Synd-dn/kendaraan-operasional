@@ -20,7 +20,7 @@ const V=[
 {n:'CDD Long',t:'Truk CDD Long box, 6 ban',c:[550,220,220,80,8250,2612,1000,65],d:[7545,1920,4175,5930],w:1,
  a:[['Panjang × lebar','7.545 × 1.920 mm'],['Jarak sumbu roda','4.175 mm'],['Belakang kabin ke ujung sasis','5.930 mm'],['Jarak ke tanah','220 mm'],['Berat kosong tanpa box','2.612 kg'],['Berat total (GVW)','8.250 kg']],h:'Acuan: Isuzu Elf NMR L',
  p:'Sumber: '+ln(nmr,'Capella Isuzu')+'. Ukuran sasis dan kabin, belum termasuk box. Merek lain bisa beda.',b:box('550 × 220 × 220 cm','6 ton','1.000 kg'),q:'Volume box dari ukuran ini 26,6 m³, sedangkan sumbernya menulis 43 m³. Muatan 6 ton juga melewati GVW truk acuan ini.'}];
-const TG=new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});
+const TG=()=>new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});
 const PL=/^([A-Z]{1,2})(\d{1,4})([A-Z]{0,3})$/;let v=0,lt=1,car=[],sel='',want='',REC={},dr={},man={plat:'',cat:''},ready=false,store=null,busy=false,arm=false;
 const esc=x=>String(x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),UK=['panjang_cm','lebar_cm','tinggi_cm','ruang_terisi_persen','berat_total_kg','berat_kosong_kg','berat_box_kg','berat_supir_kg'];
 const FB=[[['Pertalite','Pertamax'],10],[['Biosolar','Dexlite'],7],[['Biosolar','Dexlite'],6],[['Biosolar','Dexlite'],5.5],[['Pertalite','Pertamax'],40]],HP={Pertalite:10000,Pertamax:15950,Biosolar:6800,Dexlite:23700};
@@ -57,7 +57,7 @@ const num=i=>$(i).value===''?NaN:+$(i).value;
 function cells(x0,y0,w,t,h,pv,v){let cols;
  cols=Math.max(6,Math.round(w/11));const rows=Math.max(6,Math.round(t/8.3)),cw=w/cols,ch=t/rows,m=Math.round(cols*rows*h);let s='';
  for(let i=0;i<m;i++){const u=(i*.618034+.01)%1;let a=0,j=0;for(;j<3;j++){a+=pv[j]/v;if(u<a)break}while(!pv[j])j=(j+3)%4;
- s+=`<rect x="${x0+(i%cols)*cw+.5}" y="${y0+t-ch*(Math.floor(i/cols)+1)+.5}" width="${cw-1}" height="${ch-1}" fill="${C[j][1]}"/>`}return s}
+ s+=`<rect x="${x0+(i%cols)*cw+.5}" y="${y0+t-ch*(Math.floor(i/cols)+1)+.5}" width="${Math.max(0,cw-1)}" height="${Math.max(0,ch-1)}" fill="${C[j][1]}"/>`}return s}
 const dm=(x1,x2,y,t)=>`<line class="d" x1="${x1}" x2="${x2}" y1="${y}" y2="${y}" marker-start="url(#t)" marker-end="url(#t)"/><text x="${(x1+x2)/2}" y="${y+15}" text-anchor="middle">${t}</text>`;
 const wh=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#222" stroke="#777"/><circle cx="${x}" cy="${y}" r="${r*.45}" fill="#bbb"/>`;
 const br=(x,y,w,t)=>`<rect x="${x}" y="${y}" width="${w}" height="${t}" fill="var(--con)" stroke="var(--ink)" stroke-width=".7"/>`;
@@ -98,8 +98,12 @@ function fuel(){kml();
  $('fe').textContent=e||w;$('fe').style.color=e||d>500?'':'var(--mut)';$('ft').textContent=nm;
  const ok=!e&&d>0,q=d/l;$('fr').textContent=ok?'Rp'+N(Math.round(q*h)):'–';$('fd').textContent=ok?N(d,1)+' km':'–';$('fq2').textContent=ok?N(q,1)+' liter':'–';$('fk').textContent=l>0&&h>0?'Rp'+N(Math.round(h/l)):'–';
  $('fx').textContent=ok?N(d,1)+' km ÷ '+N(l,2)+' km per liter = '+N(q,2)+' liter × Rp'+N(h)+' = Rp'+N(Math.round(q*h)):'';$('fp').hidden=!ok;$('mf').hidden=!mo;$('md').hidden=!mo||!MOT[ms];$('md').textContent=marm&&MOT[ms]?'Ya, hapus '+MOT[ms].plat:'Hapus motor';const ch=x.kml!==l||x.bbm!==j,mc=mo&&(!MOT[ms]||ch||$('mp').value!==MOT[ms].plat||$('mn').value!==MOT[ms].cat);$('fs').hidden=!(l>0&&(mo?mc:sel&&ch));$('fs').textContent=mo?(MOT[ms]?'Simpan perubahan':'Simpan motor'):sel?'Simpan km per liter dan BBM '+REC[sel].plat:'';
- return ok?'*Estimasi bensin harian*\n'+TG+'\n\n*Kendaraan:* '+nm+'\n*Km:* '+N(a,1)+' sampai '+N(b,1)+' = '+N(d,1)+' km\n*Pemakaian:* '+N(d,1)+' ÷ '+N(l,1)+' km/liter = '+N(q,1)+' liter '+j+'\n*Harga:* Rp'+N(h)+' per liter\n\n*Estimasi biaya: Rp'+N(Math.round(q*h))+'*':''}
-function draw(){save();info();fuel();
+ return ok?'*Estimasi bensin harian*\n'+TG()+'\n\n*Kendaraan:* '+nm+'\n*Km:* '+N(a,1)+' sampai '+N(b,1)+' = '+N(d,1)+' km\n*Pemakaian:* '+N(d,1)+' ÷ '+N(l,1)+' km/liter = '+N(q,1)+' liter '+j+'\n*Harga:* Rp'+N(h)+' per liter\n\n*Estimasi biaya: Rp'+N(Math.round(q*h))+'*':''}
+// Kapasitas baku untuk menu Trip dan Database: ukuran mobil yang tersimpan dengan paket plastik standar.
+// Sengaja tidak memakai isi muatan di simulasi, supaya penilaian trip tidak berubah saat orang mencoba-coba simulasi.
+function baku(){const [a,b,c,d]=C[0][2][C[0][3]],f=x=>{const [l,w,t,r,g,k,o,u]=x.map(Number),y=Math.min(l*w*t*r/100/(a*b*c),(g-k-o-u)/d);return y>0?R(y):0};
+ window.KAPASITAS={umum:V.map((z,i)=>({jenis:z.n,maks:f(car[i])})),plat:Object.fromEntries(Object.keys(REC).map(i=>[i,{jenis:V[REC[i].v].n,maks:f(REC[i].c)}])),isi:'plastik '+[a,b,c].map(x=>N(x,1)).join('×')+' cm, '+N(d,2)+' kg'};dispatchEvent(new Event('kapasitas'))}
+function draw(){save();info();fuel();baku();
  const mix=k===4;
  M.forEach((m,i)=>$('m'+i).setAttribute('aria-pressed',i===k));
  C.forEach((c,i)=>{$('k'+i).hidden=!mix&&i!==k;$('r'+i).style.display=mix?'':'none';$('e'+i).hidden=mix&&op!==i;$('u'+i).textContent=op===i?'Tutup':'Ubah ukuran';$('u'+i).setAttribute('aria-expanded',op===i);$('x'+i).style.display=$('s'+i).value==='x'?'':'none'});
@@ -127,7 +131,7 @@ function draw(){save();info();fuel();
  mx.forEach((o,i)=>put($('q'+i),o,!sel&&i===v));sx.forEach((o,i)=>put(sb[i],o,sb[i].dataset.i===sel));
  const M1=Math.min(a,b),isi=mix?'Campur\n'+C.map((c,i)=>p[i]?'- '+c[0]+' '+N(p[i]/sum*100)+'%, '+q[i].slice(0,3).map(x=>N(x,1)).join('×')+' cm, '+N(q[i][3],2)+' kg':'').filter(Boolean).join('\n'):M[k]+', '+q[k].slice(0,3).map(x=>N(x,1)).join('×')+' cm, '+N(q[k][3],2)+' kg';
  const rows=sb.length?sb.map((e,i)=>'- '+REC[e.dataset.i].plat+' ('+V[REC[e.dataset.i].v].n+'): ±'+N(R(sx[i].x))+' paket'):V.map((z,i)=>'- '+z.n+': ±'+N(R(mx[i].x))+' paket');
- $('rp').textContent='*Estimasi kapasitas kendaraan*\n'+TG+'\n\n*Kendaraan:* '+(sel?REC[sel].plat+', '+V[v].n:V[v].t+' (ukuran umum)')+'\n*Ruang muat:* '+[L,W,T].map(x=>N(x,1)).join(' × ')+' cm = '+N(L*W*T/1e6,2)+' m³, terisi '+N(F)+'%\n*Isi muatan:* '+isi+'\n\n*Maksimal 1 trip: ±'+N(R(M1))+' paket*\nBerat muatan: '+N(M1*w)+' dari '+N(lim)+' kg\nPembatas: '+(a<=b?'ruang':'berat')+'\n\n*Perbandingan dengan isi yang sama*\n'+rows.join('\n')+'\n\nCatatan: angka ini estimasi. Ukuran dan berat paket perlu dicocokkan dengan data trip penuh.';
+ $('rp').textContent='*Estimasi kapasitas kendaraan*\n'+TG()+'\n\n*Kendaraan:* '+(sel?REC[sel].plat+', '+V[v].n:V[v].t+' (ukuran umum)')+'\n*Ruang muat:* '+[L,W,T].map(x=>N(x,1)).join(' × ')+' cm = '+N(L*W*T/1e6,2)+' m³, terisi '+N(F)+'%\n*Isi muatan:* '+isi+'\n\n*Maksimal 1 trip: ±'+N(R(M1))+' paket*\nBerat muatan: '+N(M1*w)+' dari '+N(lim)+' kg\nPembatas: '+(a<=b?'ruang':'berat')+'\n\n*Perbandingan dengan isi yang sama*\n'+rows.join('\n')+'\n\nCatatan: angka ini estimasi. Ukuran dan berat paket perlu dicocokkan dengan data trip penuh.';
  $('cp').hidden=false;
 }
 const go=()=>{draw();$('cm').textContent='';try{localStorage.setItem(KEY,JSON.stringify(get()))}catch(e){}};
@@ -157,8 +161,11 @@ $('md').onclick=async()=>{if(busy||!MOT[ms])return;if(!marm){marm=true;fuel();re
 const mopen=i=>{save();mo=true;ms=i;marm=false;$('fm').textContent=$('fn').textContent='';fload();go()};
 $('v2').onclick=()=>mopen('');
 $('fs').onclick=async()=>{if(mo)return msave();if(busy||!sel)return;if(!store||!ready){$('fm').textContent='Penyimpanan belum tersambung, jadi data belum disimpan.';return}const id=sel,x={kml:num('fl'),bbm:$('fj').value};busy=true;$('fm').textContent='Menyimpan…';try{await store.doc(id).update({km_per_liter:x.kml,bbm:x.bbm});if(REC[id])REC[id].x=x;go();$('fm').textContent='Km per liter dan jenis BBM tersimpan.'}catch(e){$('fm').textContent=why(e)}busy=false};
-const tab=()=>{const b=location.hash==='#bensin';$('mb').hidden=!b;$('mk').hidden=b;$('nb').toggleAttribute('aria-current',b);$('nk').toggleAttribute('aria-current',!b);if(b)$('nb').setAttribute('aria-current','page');else $('nk').setAttribute('aria-current','page')};
+const tab=()=>{const b=location.hash==='#bensin';const t=location.hash==='#trip';$('mb').hidden=!b;$('mt').hidden=!t;const d=location.hash==='#database';$('mdb').hidden=!d;$('mk').hidden=b||t||d;$('kv').hidden=t||d;[['nk',!b&&!t&&!d],['nb',b],['nt',t],['nd',d]].forEach(([i,on])=>on?$(i).setAttribute('aria-current','page'):$(i).removeAttribute('aria-current'))};
 addEventListener('hashchange',()=>{tab();list();draw()});tab();
+// Pilihan menu saat link dibuka. Kalau alamatnya sudah menunjuk satu menu (misalnya #trip), langsung ke sana.
+if(!location.hash){$('awal').showModal();$('awal').focus()}
+$('awal').onclick=e=>{if(e.target.closest('a'))$('awal').close()};
 const pick=i=>{save();mo=false;marm=false;$('fm').textContent=$('fn').textContent='';sel=want='';arm=false;$('sm').textContent='';v=i;if(i)lt=i;load();go()};
 $('v0').onclick=()=>pick(0);$('v1').onclick=()=>pick(lt);[1,2,3].forEach(i=>$('t'+i).onclick=()=>pick(i));V.forEach((a,i)=>$('q'+i).onclick=()=>pick(i));
 C.forEach((c,i)=>{$('p'+i).addEventListener('input',()=>{const m=100-C.reduce((t,x,j)=>t+(j===i?0:+$('p'+j).value),0);full100=+$('p'+i).value>m;if(full100)$('p'+i).value=m});$('p'+i).addEventListener('change',()=>{if(full100)setTimeout(()=>{full100=false;draw()},2500)})});
@@ -169,20 +176,35 @@ const open=i=>{save();mo=false;marm=false;$('fm').textContent=$('fn').textConten
 const filt=()=>{const q=$('fq').value.toUpperCase().replace(/\s/g,'');document.querySelectorAll(':is(#sl,#ml) button').forEach(b=>b.hidden=!!q&&!b.dataset.q.includes(q))};
 function list(){
  const a=Object.keys(REC).sort((x,y)=>x.localeCompare(y,'id',{numeric:true}));
- $('sl').innerHTML=a.map(i=>{const r=REC[i];return`<button type="button" data-i="${esc(i)}" data-q="${esc((i+r.cat).toUpperCase().replace(/\s/g,''))}"><b>${esc(r.plat)}</b><span>${V[r.v].n}</span><small>${r.c.slice(0,3).map(x=>N(+x,1)).join(' × ')} cm, ${N(r.c[0]*r.c[1]*r.c[2]/1e6,1)} m³, maks. ${N(r.c[4]-r.c[5]-r.c[6]-r.c[7])} kg${r.cat?'<br>'+esc(r.cat):''}<em></em></small></button>`}).join('');
+ $('sl').innerHTML=a.map(i=>{const r=REC[i];return`<button type="button" data-i="${esc(i)}" data-q="${esc((i+r.cat+(r.t?.supir||'')+(r.t?.gudang||'')).toUpperCase().replace(/\s/g,''))}"><b>${esc(r.plat)}</b><span>${V[r.v].n}</span><small>${r.c.slice(0,3).map(x=>N(+x,1)).join(' × ')} cm, ${N(r.c[0]*r.c[1]*r.c[2]/1e6,1)} m³, maks. ${N(r.c[4]-r.c[5]-r.c[6]-r.c[7])} kg${r.t?.supir?'<span class="nm"><br>'+esc([r.t.gudang,r.t.supir].filter(Boolean).join(', '))+'</span>':''}${r.cat?'<br>'+esc(r.cat):''}<em></em></small></button>`}).join('');
  $('cs').innerHTML=a.map(i=>`<button type="button" data-i="${esc(i)}"><span>${esc(REC[i].plat)}<small></small></span><i></i><b></b></button>`).join('');
  document.querySelectorAll('#sl button,#cs button').forEach(b=>b.onclick=()=>open(b.dataset.i));
+ window.PLAT_TERSIMPAN=a.map(i=>REC[i].plat);window.MOBIL=[...a.map(i=>({plat:REC[i].plat,jenis:V[REC[i].v].n,...REC[i].t})),...Object.values(TMT).map(x=>({plat:x.plat,jenis:'Tanpa mobil',tanpaMobil:true,...x.t}))];dispatchEvent(new Event('plat'));
  const ma=Object.keys(MOT).sort((x,y)=>x.localeCompare(y,'id',{numeric:true})),tot=a.length+(bz()?ma.length:0);
  $('ml').innerHTML=ma.map(i=>{const r=MOT[i];return`<button type="button" data-i="${esc(i)}" data-q="${esc((i+r.cat).toUpperCase().replace(/\s/g,''))}"><b>${esc(r.plat)}</b><span>Motor</span><small>${r.x.kml?N(r.x.kml,1)+' km per liter, '+esc(r.x.bbm||''):'Km per liter belum diisi'}${r.cat?'<br>'+esc(r.cat):''}</small></button>`}).join('');
  document.querySelectorAll('#ml button').forEach(b=>b.onclick=()=>mopen(b.dataset.i));
  $('fw').hidden=tot<6;if(tot<6)$('fq').value='';filt();
- if(ready)$('se').textContent=tot?'':bz()?'Belum ada plat tersimpan. Mobil dan truk disimpan dari menu Kapasitas.':'Belum ada plat tersimpan.';
+ $('pk3').hidden=!(window.SRV&&window.terkunci?.());if(ready)$('se').textContent=!$('pk3').hidden?'Plat yang tersimpan tampil setelah PIN dimasukkan.':tot?'':bz()?'Belum ada plat tersimpan. Mobil dan truk disimpan dari menu Kapasitas.':'Belum ada plat tersimpan.';
 }
 $('fq').oninput=filt;
 $('cp').onclick=async()=>{try{await navigator.clipboard.writeText($('rp').textContent);$('cm').textContent='Ringkasan tersalin. Tinggal tempel di WhatsApp.'}catch(e){$('rd').open=true;getSelection().selectAllChildren($('rp'));$('cm').textContent='Belum bisa menyalin otomatis. Teksnya sudah ditandai, salin manual.'}};
 $('tp').onchange=()=>{const n=+$('tp').value;if(sel){v=n;if(n)lt=n;go()}else pick(n)};
 ['plat','note'].forEach(i=>$(i).addEventListener('input',()=>{say('');go()}));
-const why=e=>e?.code==='invalid_argument'?'Kamu tidak punya akses untuk mengubah data ini.':e?.code==='quota_exceeded'?'Penyimpanan penuh. Hapus kendaraan yang tidak dipakai.':'Gagal terhubung ke penyimpanan. Coba lagi.';
+const why=e=>e?.pesan?e.pesan:e?.code==='invalid_argument'?'Kamu tidak punya akses untuk mengubah data ini.':e?.code==='quota_exceeded'?'Penyimpanan penuh. Hapus kendaraan yang tidak dipakai.':'Gagal terhubung ke penyimpanan. Coba lagi.';
+// Supir, gudang, dan motor disimpan di data kendaraan yang sama. Diatur dari menu Database.
+const tim=t=>t?.supir||t?.motor?.length||t?.resign?.length?{supir:t.supir,akun_supir:t.akun,gudang:t.gudang,motor:t.motor,resign:t.resign||[],kapasitas_rit:t.kap,kapasitas_manual:!!t.manual}:{};
+const idp=p=>p.replace(/ /g,''),cekdb=()=>{if(window.terkunci?.())throw{pesan:'Masukkan PIN dulu.'};if(!store||!ready)throw{pesan:'Penyimpanan belum tersambung. Coba lagi sebentar.'}};
+let TMT={}; // team motor tanpa mobil, misalnya SOG38. Satu per gudang, tidak muncul di Kapasitas dan Bensin.
+window.simpanMobil=async(lama,d)=>{cekdb();
+ if(d.tanpaMobil){const id=idp(d.plat),t={supir:'',akun:'',gudang:d.gudang,motor:d.motor,resign:d.resign,kap:0,manual:false};await store.doc(id).set({plat:d.plat,jenis:'Tim motor',gudang:t.gudang,motor:t.motor,resign:t.resign||[],diubah:new Date().toISOString()});TMT[id]={plat:d.plat,t};list();return}
+ const id=idp(d.plat),old=lama?idp(lama):'',t={supir:d.supir,akun:d.akun,gudang:d.gudang,motor:d.motor,resign:d.resign,kap:d.kap,manual:d.manual},w=new Date().toISOString();
+ if(MOT[id])throw{pesan:'Plat '+d.plat+' sudah dipakai motor.'};
+ if(REC[id]){await store.doc(id).update({...tim(t),diubah:w});if(REC[id])REC[id].t=t}
+ else{const o=REC[old],j=o?o.v:Math.max(0,V.findIndex(a=>a.n===d.jenis)),c=(o?o.c:car[j]).map(String),x=o?.x||{};
+  await store.doc(id).set({plat:d.plat,jenis:V[j].n,catatan:o?.cat||'',ukuran:Object.fromEntries(UK.map((u,i)=>[u,+c[i]])),diubah:w,...tim(t),...(x.kml?{km_per_liter:x.kml,bbm:x.bbm}:{})});REC[id]={v:j,plat:d.plat,cat:o?.cat||'',c,x,t}}
+ if(old&&old!==id&&REC[old]){await store.doc(old).delete();delete REC[old];if(sel===old){sel='';load()}await window.gantiPlat?.(lama,d.plat)}
+ list();draw()};
+window.hapusMobil=async p=>{cekdb();const id=idp(p);await store.doc(id).delete();delete REC[id];delete TMT[id];delete dr[id];if(sel===id){sel='';load()}list();draw()};
 $('sv1').onclick=async()=>{
  if(busy)return;const m=$('plat').value.toUpperCase().replace(/[^A-Z0-9]/g,'').match(PL);
  if(!m){say('Isi plat nomor dengan benar, contoh: D 1234 AB.',1);$('plat').focus();return}
@@ -192,16 +214,19 @@ $('sv1').onclick=async()=>{
  if(MOT[id]||(id!==old&&REC[id])){say('Plat '+r.plat+' sudah tersimpan. Pilih dari daftar untuk mengubahnya.',1);return}
  busy=true;say('Menyimpan…');
  try{
-  await store.doc(id).set({plat:r.plat,jenis:V[r.v].n,catatan:r.cat,ukuran:Object.fromEntries(UK.map((u,j)=>[u,+r.c[j]])),diubah:new Date().toISOString(),...(REC[old]?.x?.kml?{km_per_liter:REC[old].x.kml,bbm:REC[old].x.bbm}:{})});
-  r.x=REC[old]?.x||{};if(old!==id&&fu[old||'#'+r.v]){fu[id]=fu[old||'#'+r.v];delete fu[old||'#'+r.v]}REC[id]=r;let left=false;
+  await store.doc(id).set({plat:r.plat,jenis:V[r.v].n,catatan:r.cat,ukuran:Object.fromEntries(UK.map((u,j)=>[u,+r.c[j]])),diubah:new Date().toISOString(),...tim(REC[old]?.t),...(REC[old]?.x?.kml?{km_per_liter:REC[old].x.kml,bbm:REC[old].x.bbm}:{})});
+  r.x=REC[old]?.x||{};r.t=REC[old]?.t;if(old!==id&&fu[old||'#'+r.v]){fu[id]=fu[old||'#'+r.v];delete fu[old||'#'+r.v]}REC[id]=r;let left=false;
   delete dr[old||id];if(sel===old){sel=id;want='';if(!old){man={plat:'',cat:''};car[r.v]=V[r.v].c.map(String)}load()}
-  if(old&&old!==id){try{await store.doc(old).delete();delete REC[old]}catch(e){left=true}}
+  if(old&&old!==id){try{const pl=REC[old]?.plat;await store.doc(old).delete();delete REC[old];if(pl)await window.gantiPlat?.(pl,r.plat)}catch(e){left=true}}
   list();go();say(left?'Tersimpan, tapi plat lama belum terhapus. Hapus dari daftar.':r.plat+' tersimpan.',left);
  }catch(e){say(why(e),1)}busy=false};
 $('del').onclick=async()=>{
- if(busy||!sel)return;if(!arm){arm=true;$('del').textContent='Ya, hapus '+REC[sel].plat;return}
+ if(busy||!sel)return;if(!arm){arm=true;$('del').textContent='Ya, hapus '+REC[sel].plat;if(REC[sel].t?.supir||REC[sel].t?.motor?.length)say('Data supir dan tim mobil ini di Database ikut terhapus.',1);return}
  const id=sel,p=REC[id].plat;busy=true;arm=false;
  try{await store.doc(id).delete();delete REC[id];delete dr[id];if(sel===id){sel='';load()}list();go();say(p+' dihapus.')}catch(e){say(why(e),1);info()}busy=false};
+// Dipakai cadangan data.
+window.pulihkanKendaraan=async o=>{const a=Object.entries(o||{});if(!a.length)return;cekdb();if(window.SRV)return window.SRV.ubah(a.map(([id,data])=>({id,data})));for(const[i,x]of a)await store.doc(i).set(x)};
+const bacaTim=x=>({supir:String(x.supir||''),akun:String(x.akun_supir||''),gudang:String(x.gudang||''),motor:Array.isArray(x.motor)?x.motor.map(m=>({nama:String(m?.nama??m??''),akun:String(m?.akun||'')})).filter(m=>m.nama):[],resign:Array.isArray(x.resign)?x.resign.filter(m=>m?.nama).map(m=>({nama:String(m.nama),akun:String(m.akun||''),peran:m.peran==='supir'?'supir':'motor',tanggal:String(m.tanggal||'')})):[],kap:+x.kapasitas_rit||0,manual:x.kapasitas_manual===true});
 async function link(){
  const off=t=>{$('se').textContent=t};
  const tm=setTimeout(()=>off('Data tersimpan belum bisa dimuat. Periksa koneksi.'),10000);
@@ -210,7 +235,7 @@ async function link(){
  store=db.collection('kendaraan');
  store.onSnapshot(q=>{
   if(!q.metadata.fromCache){ready=true;clearTimeout(tm);$('se').textContent=''}
-  const n={},nm={};q.docs.forEach(d=>{const x=d.data()||{};if(x.jenis==='Motor')nm[d.id]={plat:String(x.plat||d.id),cat:String(x.catatan||''),x:{kml:+x.km_per_liter||undefined,bbm:typeof x.bbm==='string'?x.bbm:undefined}}});MOT=nm;q.docs.forEach(d=>{const x=d.data()||{},t=V.findIndex(a=>a.n===x.jenis),c=UK.map(u=>String(x.ukuran?.[u]??''));if(t>=0)n[d.id]={v:t,plat:String(x.plat||d.id),cat:String(x.catatan||''),c,x:{kml:+x.km_per_liter||undefined,bbm:typeof x.bbm==='string'?x.bbm:undefined}}});
+  const n={},nm={};q.docs.forEach(d=>{const x=d.data()||{};if(x.jenis==='Motor')nm[d.id]={plat:String(x.plat||d.id),cat:String(x.catatan||''),x:{kml:+x.km_per_liter||undefined,bbm:typeof x.bbm==='string'?x.bbm:undefined}}});window.KENDARAAN=Object.fromEntries(q.docs.map(d=>[d.id,d.data()]));MOT=nm;TMT=Object.fromEntries(q.docs.filter(d=>d.data()?.jenis==='Tim motor').map(d=>[d.id,{plat:String(d.data().plat||d.id),t:bacaTim(d.data())}]));q.docs.forEach(d=>{const x=d.data()||{},t=V.findIndex(a=>a.n===x.jenis),c=UK.map(u=>String(x.ukuran?.[u]??''));if(t>=0)n[d.id]={v:t,plat:String(x.plat||d.id),cat:String(x.catatan||''),c,t:bacaTim(x),x:{kml:+x.km_per_liter||undefined,bbm:typeof x.bbm==='string'?x.bbm:undefined}}});
   const was=key(REC[sel]),ed=!!dr[sel];REC=n;
   if(want&&REC[want]){save();sel=want;want='';load()}
   else if(sel&&!REC[sel]){sel='';arm=false;load()}
