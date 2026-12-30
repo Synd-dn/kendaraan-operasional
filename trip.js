@@ -73,6 +73,7 @@
     foto: id => jalan('readonly', (_, foto) => foto.get(id)),
     tambah: (t, f) => jalan('readwrite', (trip, foto) => { trip.add(t); foto.add(f, t.id); }),
     ubah: t => jalan('readwrite', trip => { trip.get(t.id).onsuccess = e => { if (e.target.result) trip.put(t); }; }),
+    betulkan: (t, isi) => lokal.ubah({ ...t, ...isi, jarak: t.lokasi && titik[isi.gudang] ? Math.round(jarakMeter(t.lokasi, titik[isi.gudang])) : null }),
     hapus: id => jalan('readwrite', (trip, foto) => { trip.delete(id); foto.delete(id); }),
     hapusSemua: () => jalan('readwrite', (trip, foto, _, muatan, tim) => { trip.clear(); foto.clear(); muatan.clear(); TIMLOKAL.filter(x => x.contoh).forEach(x => tim.delete(x.plat)); }),
   };
@@ -148,6 +149,7 @@
     },
     ubah: t => SRV.panggil('putuskan', { id: t.id, status: t.status, alasan: t.alasan }),
     hapus: id => perintahBaru('hapus', { id }),
+    betulkan: (t, { gudang, supir, plat }) => perintahBaru('betulkan', { id: t.id, gudang, supir, plat }),
   };
   const data = SERVER ? server : lokal;
 
@@ -316,12 +318,15 @@
   };
 
   const STATUS = { cek: 'Belum dicek', sah: 'Sah', tolak: 'Ditolak', antre: 'Belum terkirim', gagal: 'Gagal' };
+  const isiSaran = () => { const h = hariKerja(new Date());
+    $('dls').innerHTML = ([...new Set([...TRIP.map(t => t.supir), ...TIM.map(namaSupir).filter(Boolean), ...TIM.flatMap(x => (x.resign || []).filter(o => o.peran === 'supir' && o.tanggal >= h).map(o => o.nama))])]).slice().sort().map(s => `<option value="${aman(s)}">`).join('');
+  };
   const gambarIsi = () => {
     gambarPlat();
     const h = hariKerja(new Date()), no = nomorRit(TRIP), d = TRIP.filter(t => t.hari === h || t.status === 'antre' || t.status === 'gagal').sort( // yang belum masuk tetap tampil walau sudah ganti hari
       (a, b) => b.waktu - a.waktu);
     $('td').innerHTML = d.length ? d.map(t => `<li><b>${jam(new Date(t.waktu))}</b><span>${aman(t.supir)}<small>${aman(t.plat)}, ${t.gudang}${t.hari === h ? '' : ', ' + tulisHari(t.hari)}</small></span><span class="kn">${no[t.id] ? 'Rit ' + no[t.id] : '–'}<small class="st st-${t.status}">${STATUS[t.status]}</small></span>${t.status === 'gagal' || t.status === 'tolak' ? `<p class="tnd">${aman(t.alasan)}${t.status === 'gagal' ? ` <button type="button" data-ulang="${t.id}">Kirim ulang</button> <button type="button" data-buang="${t.id}">Hapus dari HP</button>` : ''}</p>` : ''}</li>`).join('') : '<li class="mut">Belum ada trip hari ini.</li>';
-    $('dls').innerHTML = ([...new Set([...TRIP.map(t => t.supir), ...TIM.map(namaSupir).filter(Boolean), ...TIM.flatMap(x => (x.resign || []).filter(o => o.peran === 'supir' && o.tanggal >= h).map(o => o.nama))])]).slice().sort().map(s => `<option value="${aman(s)}">`).join('');
+    isiSaran();
   };
 
   $('td').onclick = async e => {
@@ -349,7 +354,7 @@
     $('c0').textContent = `Belum dicek (${n})`; $('c0').setAttribute('aria-pressed', saring === 'cek'); $('c1').setAttribute('aria-pressed', saring !== 'cek');
     const d = TRIP.filter(cocok).sort((a, b) => (saring === 'cek' ? (tanda(b).length > 0) - (tanda(a).length > 0) || a.waktu - b.waktu : b.waktu - a.waktu)), lebih = d.length - batasCek; d.splice(batasCek);
     $('tc').innerHTML = d.length ? d.map(t => `<article data-id="${t.id}"><button type="button" class="ft" data-a="foto" aria-label="Perbesar foto"><img alt="Foto timemark ${aman(t.supir)}"></button><div><b>${aman(t.supir)}</b>${no[t.id] ? ', rit ' + no[t.id] : ''}<br>${aman(t.plat)}, ${t.gudang}<br><span class="mut">${tulisHari(t.hari)}, jam foto ${jam(new Date(t.waktu))}${hari(new Date(t.waktu)) === t.hari ? '' : ` (${tulisHari(hari(new Date(t.waktu)))})`}, dikirim ${jam(new Date(t.kirim))}${t.lokasi ? `, <a href="https://www.google.com/maps?q=${Number(t.lokasi.lat)},${Number(t.lokasi.lng)}" target="_blank" rel="noopener">${t.jarak === null ? 'lihat lokasi' : tulisJarak(t.jarak) + ' dari ' + t.gudang}</a>` : ''}</span><br>Tanda: ${tanda(t).length ? `<span class="tnd">${tanda(t).join('; ')}</span>` : '<span class="mut">Tidak ada</span>'}${t.status === 'tolak' ? `<p class="mut">Ditolak: ${aman(t.alasan)}</p>` : ''}
-<div class="act">${t.status === 'cek' ? '<button type="button" data-a="sah" class="ya">Sah</button><button type="button" data-a="tolak">Tolak</button>' : `<span class="st st-${t.status}">${STATUS[t.status]}</span><button type="button" data-a="ulang">Cek ulang</button>`}</div><div class="als" hidden><label for="al-${t.id}">Alasan ditolak</label><input autocomplete="off" id="al-${t.id}" maxlength="80"><div class="act"><button type="button" data-a="yakin">Simpan penolakan</button><button type="button" data-a="batal">Batal</button></div></div><button type="button" class="hpt" data-a="hapus">Hapus trip</button><div class="hps" hidden><p class="mut">Trip dan fotonya dihapus. Jumlah rit dan fee ikut berubah.</p><div class="act"><button type="button" data-a="hapusya" class="pri">Ya, hapus</button><button type="button" data-a="hapusbatal">Batal</button></div></div></div></article>`).join('') : `<p class="mut">${saring === 'cek' ? 'Semua trip sudah dicek.' : 'Belum ada yang dicek.'}</p>`;
+<div class="act">${t.status === 'cek' ? '<button type="button" data-a="sah" class="ya">Sah</button><button type="button" data-a="tolak">Tolak</button>' : `<span class="st st-${t.status}">${STATUS[t.status]}</span><button type="button" data-a="ulang">Cek ulang</button>`}</div><div class="als" hidden><label for="al-${t.id}">Alasan ditolak</label><input autocomplete="off" id="al-${t.id}" maxlength="80"><div class="act"><button type="button" data-a="yakin">Simpan penolakan</button><button type="button" data-a="batal">Batal</button></div></div><div class="hpg"><button type="button" class="hpt" data-a="ubah">Ubah data</button><button type="button" class="hpt" data-a="hapus">Hapus trip</button></div><div class="ubt" hidden></div><div class="hps" hidden><p class="mut">Trip dan fotonya dihapus. Jumlah rit dan fee ikut berubah.</p><div class="act"><button type="button" data-a="hapusya" class="pri">Ya, hapus</button><button type="button" data-a="hapusbatal">Batal</button></div></div></div></article>`).join('') : `<p class="mut">${saring === 'cek' ? (TRIP.some(x => x.status === 'sah' || x.status === 'tolak') ? 'Semua trip sudah dicek.' : 'Belum ada trip.') : 'Belum ada yang dicek.'}</p>`;
     $('tl').hidden = lebih <= 0; $('tl').textContent = `Tampilkan ${Math.min(30, lebih)} lagi`;
     // Foto diambil tiga sekaligus supaya server tidak kebanjiran.
     const sisa = [...$('tc').querySelectorAll('article')], ambil = async () => { for (let a; (a = sisa.shift());) if (a.isConnected) await pasangFoto(a.querySelector('img'), a.dataset.id).catch(() => {}); };
@@ -359,11 +364,28 @@
     const b = e.target.closest('button'); if (!b) return;
     const art = b.closest('article'), t = TRIP.find(x => x.id === art.dataset.id), als = art.querySelector('.als'), aksi = b.dataset.a;
     if (aksi === 'foto') { if (art.classList.toggle('besar') && SERVER) pasangFoto(art.querySelector('img'), t.id, true).catch(() => {}); return; }
-    const hps = art.querySelector('.hps'), hpt = art.querySelector('.hpt');
-    if (aksi === 'hapus' || aksi === 'hapusbatal') { hps.hidden = aksi !== 'hapus'; hpt.hidden = aksi === 'hapus'; return; }
+    const hps = art.querySelector('.hps'), hpg = art.querySelector('.hpg'), ubt = art.querySelector('.ubt');
+    if (aksi === 'hapus' || aksi === 'hapusbatal') { hps.hidden = aksi !== 'hapus'; hpg.hidden = aksi === 'hapus'; return; }
+    if (aksi === 'ubah') {
+      const opsi = (d, kini) => d.map(([v, teks]) => `<option value="${aman(v)}"${v === kini ? ' selected' : ''}>${aman(teks)}</option>`).join(''), mobil = TIM.filter(x => !x.tanpaMobil).map(x => [x.plat, x.plat + (x.gudang ? ` (${x.gudang})` : '')]);
+      if (!mobil.some(x => x[0] === t.plat)) mobil.unshift([t.plat, t.plat]);
+      isiSaran();
+      ubt.innerHTML = `<div><label for="ug-${t.id}">Gudang</label><select autocomplete="off" id="ug-${t.id}">${opsi((GUDANG.includes(t.gudang) ? GUDANG : [t.gudang, ...GUDANG]).map(g => [g, g]), t.gudang)}</select></div><div><label for="up-${t.id}">Plat mobil</label><select autocomplete="off" id="up-${t.id}">${opsi(mobil, t.plat)}</select></div><div><label for="us-${t.id}">Nama supir</label><input autocomplete="off" autocapitalize="characters" id="us-${t.id}" list="dls" maxlength="40" value="${aman(t.supir)}"></div><p class="mut">Foto dan jamnya tidak berubah.</p><p class="err" aria-live="polite"></p><div class="act"><button type="button" data-a="ubahya" class="pri">Simpan</button><button type="button" data-a="ubahbatal">Batal</button></div>`;
+      ubt.hidden = false; hpg.hidden = true; return;
+    }
+    if (aksi === 'ubahbatal') { ubt.hidden = true; ubt.innerHTML = ''; hpg.hidden = false; return; }
+    if (aksi === 'ubahya') {
+      const [g, p] = ubt.querySelectorAll('select'), galat = x => { ubt.querySelector('.err').textContent = x; }, isi = { gudang: g.value, plat: p.value, supir: ubt.querySelector('input').value.trim().replace(/\s+/g, ' ').toUpperCase() };
+      if (!isi.supir) return galat('Isi nama supir.');
+      if (isi.supir !== t.supir && !TIM.some(x => [...x.akun, ...(x.resign || [])].some(a => a.nama === isi.supir))) return galat(`${isi.supir} tidak ada di Database.`);
+      if (['gudang', 'plat', 'supir'].every(k => isi[k] === t[k])) return galat('Belum ada yang diubah.');
+      b.disabled = true; galat('Menyimpan…');
+      try { await data.betulkan(t, isi); ubt.hidden = true; await muat(true); } catch (x) { b.disabled = false; ubt.hidden = false; galat((x && x.pesan) || 'Gagal menyimpan. Coba lagi.'); }
+      return;
+    }
     if (aksi === 'hapusya') {
       b.disabled = true; $('tm').textContent = '';
-      try { await data.hapus(t.id); await muat(); } catch (x) { b.disabled = false; $('tm').textContent = (x && x.pesan) || 'Gagal menghapus. Coba lagi.'; }
+      try { await data.hapus(t.id); await muat(true); } catch (x) { b.disabled = false; $('tm').textContent = (x && x.pesan) || 'Gagal menghapus. Coba lagi.'; }
       return;
     }
     if (aksi === 'tolak') { als.hidden = false; return als.querySelector('input').focus(); }
@@ -371,7 +393,7 @@
     const alasan = als.querySelector('input').value.trim();
     if (aksi === 'yakin' && !alasan) return als.querySelector('input').focus();
     b.disabled = true;
-    try { await data.ubah({ ...t, status: aksi === 'sah' ? 'sah' : aksi === 'yakin' ? 'tolak' : 'cek', alasan: aksi === 'yakin' ? alasan : '' }); $('tm').textContent = ''; als.hidden = true; await muat(); }
+    try { await data.ubah({ ...t, status: aksi === 'sah' ? 'sah' : aksi === 'yakin' ? 'tolak' : 'cek', alasan: aksi === 'yakin' ? alasan : '' }); $('tm').textContent = ''; als.hidden = true; await muat(true); }
     catch (x) { $('tm').textContent = (x && x.pesan) || 'Gagal menyimpan. Coba lagi.'; }
   };
   $('tl').onclick = () => { batasCek += 30; gambarCek(); };
@@ -420,9 +442,10 @@
     const r = susunRekap($('r-gd').value);
     $('r-q').textContent = angka(jumlah(r, g => g.qty)) + ' paket'; $('r-r').textContent = angka(jumlah(r, g => g.rit)) + ' rit'; $('r-f').textContent = rupiah(jumlah(r, g => g.fee));
     $('tw').innerHTML = catatanRekap(r).map(t => `<p class="tnd">${t}</p>`).join('');
+    const buka = new Set([...$('tr').querySelectorAll('details[open]')].map(x => x.dataset.p));
     $('tr').innerHTML = r.map(g => `<h3>${g.nama}</h3><div class="grp">` + g.baris.map(b => {
       const orang = {}; b.akun.forEach(a => { const o = orang[a.nama] = orang[a.nama] || { ...a, qty: 0 }; o.qty += a.qty; });
-      return `<details><summary><span style="text-align:left"><b>${b.tanpaMobil ? 'Team motor' : aman(b.plat)}</b><small>${b.tanpaMobil ? 'Tanpa mobil' : aman(b.supir)}</small></span>${b.harian.length ? `<span>${angka(b.qty)}<small>${b.tanpaMobil ? 'paket' : b.rit + ' rit'}</small></span><span>${b.tanpaMobil ? '–' : `${rupiah(b.fee)}<small>terisi ${tulisPersen(b.persen)}</small>`}</span>` : '<span></span><span class="mut">Belum ada data</span>'}</summary>${b.harian.length ? `<table>${b.harian.map(x => `<tr><td>${tulisHari(x.hari)}<br>${x.status ? `<span${x.jelek ? ' style="color:var(--red)"' : ''}>${x.status}</span>` : ''}</td><td>${angka(x.qty)} paket${b.tanpaMobil ? '' : `<br>${x.rit} rit`}</td><td>${b.tanpaMobil ? '' : `${rupiah(x.fee)}<br>terisi ${tulisPersen(x.persen)}`}</td></tr>`).join('')}</table>${b.akun.length ? `<p class="jd">Qty per akun</p><table>${Object.values(orang).map(o => `<tr><td>${aman(o.nama)}, ${o.peran}${o.akun ? ', ' + aman(o.akun) : ''}</td><td>${angka(o.qty)}</td></tr>`).join('')}</table>` : ''}` : '<p class="mut">Belum ada trip atau qty.</p>'}</details>`;
+      return `<details data-p="${aman(b.plat)}"${buka.has(b.plat) ? ' open' : ''}><summary><span style="text-align:left"><b>${b.tanpaMobil ? 'Team motor' : aman(b.plat)}</b><small>${b.tanpaMobil ? 'Tanpa mobil' : aman(b.supir)}</small></span>${b.harian.length ? `<span>${angka(b.qty)}<small>${b.tanpaMobil ? 'paket' : b.rit + ' rit'}</small></span><span>${b.tanpaMobil ? '–' : `${rupiah(b.fee)}<small>terisi ${tulisPersen(b.persen)}</small>`}</span>` : '<span></span><span class="mut">Belum ada data</span>'}</summary>${b.harian.length ? `<table>${b.harian.map(x => `<tr><td>${tulisHari(x.hari)}<br>${x.status ? `<span${x.jelek ? ' style="color:var(--red)"' : ''}>${x.status}</span>` : ''}</td><td>${angka(x.qty)} paket${b.tanpaMobil ? '' : `<br>${x.rit} rit`}</td><td>${b.tanpaMobil ? '' : `${rupiah(x.fee)}<br>terisi ${tulisPersen(x.persen)}`}</td></tr>`).join('')}</table>${b.akun.length ? `<p class="jd">Qty per akun</p><table>${Object.values(orang).map(o => `<tr><td>${aman(o.nama)}, ${o.peran}${o.akun ? ', ' + aman(o.akun) : ''}</td><td>${angka(o.qty)}</td></tr>`).join('')}</table>` : ''}` : '<p class="mut">Belum ada trip atau qty.</p>'}</details>`;
     }).join('') + `<div class="stt"><span>Total ${g.nama}</span><span>${angka(g.qty)} paket, ${g.rit} rit, ${rupiah(g.fee)}</span></div></div>`).join('') || '<p class="mut" style="margin-top:14px">Belum ada mobil di gudang ini.</p>';
   };
   const teksRekap = r => (r.length > 1 ? `*Rekap pickup semua DP*\n${rentang().teks}\n` : '') + r.map(g => (r.length > 1 ? `\n*${g.nama}*\n` : `*Rekap pickup ${g.nama}*\n${rentang().teks}\n\n`) + g.baris.map(b => `- ${b.tanpaMobil ? 'Team motor tanpa mobil' : b.plat + ', ' + b.supir}\n  ` + (b.harian.length && b.tanpaMobil ? angka(b.qty) + ' paket' : b.harian.length ? `${angka(b.qty)} paket, ${b.rit} rit${b.persen === null ? '' : ', terisi ' + tulisPersen(b.persen)}, fee ${rupiah(b.fee)}` : 'Belum ada data')).join('\n') + `\n*Total ${g.nama}: ${angka(g.qty)} paket, ${g.rit} rit, fee ${rupiah(g.fee)}*\n`).join('') + (r.length > 1 ? `\n*Total semua: ${angka(jumlah(r, g => g.qty))} paket, ${jumlah(r, g => g.rit)} rit, fee ${rupiah(jumlah(r, g => g.fee))}*\n` : '') + catatanRekap(r).map(t => '\nCatatan: ' + t).join('');
@@ -503,6 +526,8 @@
       l.isi(r, 1, 'TOTAL ' + g.dp, { ...tebal, bg: ABU }, { cs: 4 }); barisTotal(r, total(g.mobil), { h: { ...tebal, bg: ABU }, p: { ...tebal, bg: ABU } }, c => jml(c, a, z)); l.isi(r, 10, '', { bg: ABU });
     });
     r++; l.tinggi[r] = 28; l.isi(r, 1, 'GRAND TOTAL', kepala(MERAH), { cs: 4 }); barisTotal(r, total(semuaMobil), merah2, c => pilih(c, barisDP)); l.isi(r, 10, '', kepala(MERAH));
+    r++; l.isi(r, 1, '', { garis: false }, { cs: K }); l.tinggi[r] = 10;
+    r++; l.tinggi[r] = 58; l.isi(r, 1, 'CATATAN: Data qty di report ini adalah data pickup harian dan tidak menjadi acuan untuk data gaji.\nUntuk data gaji, qty yang diambil adalah qty paket pickup yang sudah di-TTD di tujuan.', { bg: 'FFF2CC', tebal: 1, rata: 'left' }, { cs: K });
     r++; l.isi(r, 1, '', { garis: false }, { cs: K }); l.tinggi[r] = 8;
     [['Cara baca:', 1], ['1 rit = 1 kali mobil antar paket ke gudang. Dihitung otomatis dari foto trip.'], ['Mobil terisi = rata-rata isi mobil tiap rit dibanding kapasitasnya (perkiraan). Hijau = 50% sampai 110%. Merah = di bawah 50%. Kuning = di atas 110%.'],
       ['Fee rit hanya untuk supir, dihitung per hari: rit 1 dan 2 Rp 0, rit 3 Rp 15.000, rit 4 dan seterusnya Rp 20.000 per rit.'], ...catatanRekap(B).map(x => ['Catatan: ' + x, 1, MERAH])]
@@ -816,7 +841,7 @@
     const tutup = layar !== 'isi' && terkunci(); $('pk1').hidden = !tutup; $('pk-j').textContent = JUDUL[layar] || '';
     if (layar && !tutup) ({ isi: gambarIsi, cek: gambarCek, muatan: gambarMuatan, rekap: gambarRekap })[layar]();
   };
-  const muat = async () => {
+  const muat = async paksa => {
     TRIP = await data.semua();
     await bacaMuatan();
     if (!SERVER) {
@@ -825,7 +850,7 @@
     plat();
     $('ta1').textContent = (SERVER && server.pesan) || '';
     dispatchEvent(new Event('arsip'));
-    if (!$('tc').querySelector('.als:not([hidden])')) gambar(); // jangan ganggu yang sedang mengetik alasan
+    if (paksa === true || layar !== 'cek' || !$('tc').querySelector('.als:not([hidden]), .ubt:not([hidden]), .hps:not([hidden])')) gambar(); // jangan ganggu isian yang sedang dibuka di Cek
   };
 
   // ---------- Cadangan ----------

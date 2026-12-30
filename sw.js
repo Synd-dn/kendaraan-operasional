@@ -1,7 +1,7 @@
 // Membuat aplikasi tetap terbuka saat tidak ada internet.
 // Semua file satu versi disimpan sekaligus, jadi file lama dan baru tidak pernah tercampur.
 // Data trip, qty, dan foto TIDAK ada di sini, jadi ganti versi tidak menyentuh data.
-const VERSI = '30';
+const VERSI = '31';
 const AWALAN = 'kendaraan-operasional-';
 const CACHE = AWALAN + 'v' + VERSI;
 const NASKAH = ['server.js', 'jaringan.js', 'data.js', 'app.js', 'pin.js', 'laporan.js', 'trip.js', 'cadangan.js'].map(f => f + '?v=' + VERSI);
