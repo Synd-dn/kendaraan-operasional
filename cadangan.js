@@ -7,7 +7,7 @@
   const JENIS = ['Gran Max', 'CDE engkel', 'CDD', 'CDD Long', 'Motor', 'Tim motor'];
   const INGATKAN = 3; // hari
   const angka = n => n.toLocaleString('id-ID');
-  const waktu = ms => new Date(ms).toLocaleString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const waktu = ms => new Date(ms).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   let siap = null;
 
   const terakhir = () => { try { return Number(localStorage.getItem('cadangan-terakhir')) || 0; } catch { return 0; } };

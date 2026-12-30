@@ -20,7 +20,7 @@ const V=[
 {n:'CDD Long',t:'Truk CDD Long box, 6 ban',c:[550,220,220,80,8250,2612,1000,65],d:[7545,1920,4175,5930],w:1,
  a:[['Panjang × lebar','7.545 × 1.920 mm'],['Jarak sumbu roda','4.175 mm'],['Belakang kabin ke ujung sasis','5.930 mm'],['Jarak ke tanah','220 mm'],['Berat kosong tanpa box','2.612 kg'],['Berat total (GVW)','8.250 kg']],h:'Acuan: Isuzu Elf NMR L',
  p:'Sumber: '+ln(nmr,'Capella Isuzu')+'. Ukuran sasis dan kabin, belum termasuk box. Merek lain bisa beda.',b:box('550 × 220 × 220 cm','6 ton','1.000 kg'),q:'Volume box dari ukuran ini 26,6 m³, sedangkan sumbernya menulis 43 m³. Muatan 6 ton juga melewati GVW truk acuan ini.'}];
-const TG=()=>new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});
+const TG=()=>new Date().toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'long',year:'numeric'});
 const PL=/^([A-Z]{1,2})(\d{1,4})([A-Z]{0,3})$/;let v=0,lt=1,car=[],sel='',want='',REC={},dr={},man={plat:'',cat:''},ready=false,store=null,busy=false,arm=false;
 const esc=x=>String(x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),UK=['panjang_cm','lebar_cm','tinggi_cm','ruang_terisi_persen','berat_total_kg','berat_kosong_kg','berat_box_kg','berat_supir_kg'];
 const FB=[[['Pertalite','Pertamax'],10],[['Biosolar','Dexlite'],7],[['Biosolar','Dexlite'],6],[['Biosolar','Dexlite'],5.5],[['Pertalite','Pertamax'],40]],HP={Pertalite:10000,Pertamax:15950,Biosolar:6800,Dexlite:23700};

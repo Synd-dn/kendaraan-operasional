@@ -20,14 +20,16 @@
   const feeRit = ke => (ke <= 2 ? 0 : ke === 3 ? 15000 : 20000);
 
   // ---------- Tanggal ----------
-  const hari = d => `${d.getFullYear()}-${dua(d.getMonth() + 1)}-${dua(d.getDate())}`;
-  const hariKerja = d => { const x = new Date(d); if (x.getHours() < JAM_GANTI) x.setDate(x.getDate() - 1); return hari(x); };
-  const jam = d => `${dua(d.getHours())}.${dua(d.getMinutes())}`;
+  // Jam dan tanggal selalu WIB, apa pun zona waktu di HP. Caranya: geser 7 jam, lalu dibaca sebagai UTC.
+  const wib = d => new Date(new Date(d).getTime() + 7 * 3600000);
+  const tulisTanggal = x => `${x.getUTCFullYear()}-${dua(x.getUTCMonth() + 1)}-${dua(x.getUTCDate())}`;
+  const hari = d => tulisTanggal(wib(d)), hariKerja = d => tulisTanggal(new Date(wib(d).getTime() - JAM_GANTI * 3600000));
+  const jam = d => { const x = wib(d); return `${dua(x.getUTCHours())}.${dua(x.getUTCMinutes())}`; };
   const dariHari = h => { const [y, m, d] = h.split('-').map(Number); return new Date(y, m - 1, d); };
   const tulisHari = h => dariHari(h).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
   // Periode 16 sampai 15. Kuncinya tanggal awal periode.
-  const periode = h => { const d = dariHari(h); return hari(new Date(d.getFullYear(), d.getMonth() - (d.getDate() < 16 ? 1 : 0), 16)); };
-  const akhirPeriode = p => { const d = dariHari(p); return hari(new Date(d.getFullYear(), d.getMonth() + 1, 15)); };
+  const periode = h => { const [y, m, d] = h.split('-').map(Number); return tulisTanggal(new Date(Date.UTC(y, m - 1 - (d < 16 ? 1 : 0), 16))); };
+  const akhirPeriode = p => { const [y, m] = p.split('-').map(Number); return tulisTanggal(new Date(Date.UTC(y, m, 15))); };
 
   let titik = {}; // titik tiap gudang: { SOG19: { lat, lng } }
 
@@ -71,6 +73,7 @@
     foto: id => jalan('readonly', (_, foto) => foto.get(id)),
     tambah: (t, f) => jalan('readwrite', (trip, foto) => { trip.add(t); foto.add(f, t.id); }),
     ubah: t => jalan('readwrite', trip => { trip.get(t.id).onsuccess = e => { if (e.target.result) trip.put(t); }; }),
+    hapus: id => jalan('readwrite', (trip, foto) => { trip.delete(id); foto.delete(id); }),
     hapusSemua: () => jalan('readwrite', (trip, foto, _, muatan, tim) => { trip.clear(); foto.clear(); muatan.clear(); TIMLOKAL.filter(x => x.contoh).forEach(x => tim.delete(x.plat)); }),
   };
 
@@ -80,6 +83,10 @@
   const keTeks = blob => new Promise((ok, gagal) => { const f = new FileReader(); f.onload = () => ok(f.result.split(',')[1]); f.onerror = gagal; f.readAsDataURL(blob); });
   const antrean = async () => jalan('readonly', (a, b, antre) => antre.getAll());
   const nantiLagi = e => e.jaringan || e.kode; // sinyal putus, server ramai, server bermasalah, atau PIN habis: coba lagi nanti
+  const perintahBaru = async (aksi, isi) => { // perintah yang belum ada di Kode.gs versi lama
+    try { return await SRV.panggil(aksi, isi); }
+    catch (e) { throw e && e.pesan === 'Perintah tidak dikenal.' ? { pesan: 'Kode.gs di Google Sheets masih versi lama. Perbarui dulu, lalu coba lagi.' } : e; }
+  };
   let mengirim = null, kirimLagi = false;
   const kuras = () => {
     if (mengirim) { kirimLagi = true; return mengirim; } // ada yang baru masuk selagi mengirim: ulangi sesudahnya
@@ -140,6 +147,7 @@
       const r = await SRV.panggil('foto', { id, besar }); return new Blob([Uint8Array.from(atob(r.foto), c => c.charCodeAt(0))], { type: 'image/jpeg' });
     },
     ubah: t => SRV.panggil('putuskan', { id: t.id, status: t.status, alasan: t.alasan }),
+    hapus: id => perintahBaru('hapus', { id }),
   };
   const data = SERVER ? server : lokal;
 
@@ -193,7 +201,7 @@
   // ---------- Kamera ----------
   let aliran = null, pantau = null, posisi = null, detik = null, mulai = 0, tolakLokasi = false;
   const barisCap = (w, l) => {
-    const b = [`${dua(w.getHours())}.${dua(w.getMinutes())}.${dua(w.getSeconds())}`, w.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })];
+    const b = [`${jam(w)}.${dua(w.getSeconds())}`, w.toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })];
     if (!l) return [...b, 'Lokasi tidak terbaca'];
     const dekat = Object.entries(titik).map(([g, t]) => [g, jarakMeter(l, t)]).sort((x, y) => x[1] - y[1])[0];
     if (dekat) b.push(`${tulisJarak(dekat[1])} dari ${dekat[0]}`);
@@ -341,7 +349,7 @@
     $('c0').textContent = `Belum dicek (${n})`; $('c0').setAttribute('aria-pressed', saring === 'cek'); $('c1').setAttribute('aria-pressed', saring !== 'cek');
     const d = TRIP.filter(cocok).sort((a, b) => (saring === 'cek' ? (tanda(b).length > 0) - (tanda(a).length > 0) || a.waktu - b.waktu : b.waktu - a.waktu)), lebih = d.length - batasCek; d.splice(batasCek);
     $('tc').innerHTML = d.length ? d.map(t => `<article data-id="${t.id}"><button type="button" class="ft" data-a="foto" aria-label="Perbesar foto"><img alt="Foto timemark ${aman(t.supir)}"></button><div><b>${aman(t.supir)}</b>${no[t.id] ? ', rit ' + no[t.id] : ''}<br>${aman(t.plat)}, ${t.gudang}<br><span class="mut">${tulisHari(t.hari)}, jam foto ${jam(new Date(t.waktu))}${hari(new Date(t.waktu)) === t.hari ? '' : ` (${tulisHari(hari(new Date(t.waktu)))})`}, dikirim ${jam(new Date(t.kirim))}${t.lokasi ? `, <a href="https://www.google.com/maps?q=${Number(t.lokasi.lat)},${Number(t.lokasi.lng)}" target="_blank" rel="noopener">${t.jarak === null ? 'lihat lokasi' : tulisJarak(t.jarak) + ' dari ' + t.gudang}</a>` : ''}</span><br>Tanda: ${tanda(t).length ? `<span class="tnd">${tanda(t).join('; ')}</span>` : '<span class="mut">Tidak ada</span>'}${t.status === 'tolak' ? `<p class="mut">Ditolak: ${aman(t.alasan)}</p>` : ''}
-<div class="act">${t.status === 'cek' ? '<button type="button" data-a="sah" class="ya">Sah</button><button type="button" data-a="tolak">Tolak</button>' : `<span class="st st-${t.status}">${STATUS[t.status]}</span><button type="button" data-a="ulang">Cek ulang</button>`}</div><div class="als" hidden><label for="al-${t.id}">Alasan ditolak</label><input autocomplete="off" id="al-${t.id}" maxlength="80"><div class="act"><button type="button" data-a="yakin">Simpan penolakan</button><button type="button" data-a="batal">Batal</button></div></div></div></article>`).join('') : `<p class="mut">${saring === 'cek' ? 'Semua trip sudah dicek.' : 'Belum ada yang dicek.'}</p>`;
+<div class="act">${t.status === 'cek' ? '<button type="button" data-a="sah" class="ya">Sah</button><button type="button" data-a="tolak">Tolak</button>' : `<span class="st st-${t.status}">${STATUS[t.status]}</span><button type="button" data-a="ulang">Cek ulang</button>`}</div><div class="als" hidden><label for="al-${t.id}">Alasan ditolak</label><input autocomplete="off" id="al-${t.id}" maxlength="80"><div class="act"><button type="button" data-a="yakin">Simpan penolakan</button><button type="button" data-a="batal">Batal</button></div></div><button type="button" class="hpt" data-a="hapus">Hapus trip</button><div class="hps" hidden><p class="mut">Trip dan fotonya dihapus. Jumlah rit dan fee ikut berubah.</p><div class="act"><button type="button" data-a="hapusya" class="pri">Ya, hapus</button><button type="button" data-a="hapusbatal">Batal</button></div></div></div></article>`).join('') : `<p class="mut">${saring === 'cek' ? 'Semua trip sudah dicek.' : 'Belum ada yang dicek.'}</p>`;
     $('tl').hidden = lebih <= 0; $('tl').textContent = `Tampilkan ${Math.min(30, lebih)} lagi`;
     // Foto diambil tiga sekaligus supaya server tidak kebanjiran.
     const sisa = [...$('tc').querySelectorAll('article')], ambil = async () => { for (let a; (a = sisa.shift());) if (a.isConnected) await pasangFoto(a.querySelector('img'), a.dataset.id).catch(() => {}); };
@@ -351,6 +359,13 @@
     const b = e.target.closest('button'); if (!b) return;
     const art = b.closest('article'), t = TRIP.find(x => x.id === art.dataset.id), als = art.querySelector('.als'), aksi = b.dataset.a;
     if (aksi === 'foto') { if (art.classList.toggle('besar') && SERVER) pasangFoto(art.querySelector('img'), t.id, true).catch(() => {}); return; }
+    const hps = art.querySelector('.hps'), hpt = art.querySelector('.hpt');
+    if (aksi === 'hapus' || aksi === 'hapusbatal') { hps.hidden = aksi !== 'hapus'; hpt.hidden = aksi === 'hapus'; return; }
+    if (aksi === 'hapusya') {
+      b.disabled = true; $('tm').textContent = '';
+      try { await data.hapus(t.id); await muat(); } catch (x) { b.disabled = false; $('tm').textContent = (x && x.pesan) || 'Gagal menghapus. Coba lagi.'; }
+      return;
+    }
     if (aksi === 'tolak') { als.hidden = false; return als.querySelector('input').focus(); }
     if (aksi === 'batal') { als.hidden = true; return; }
     const alasan = als.querySelector('input').value.trim();
@@ -914,10 +929,7 @@
   $('tt4').onclick = () => bukaGudang('');
   $('tt3').onclick = e => { if (e.target.className === 'tks') bukaGudang(e.target.closest('article').dataset.g); };
   $('g-bt').onclick = () => { $('g-fm').hidden = true; };
-  const kirimGudang = async isi => {
-    try { await SRV.panggil('gudang', isi); }
-    catch (e) { throw e && e.pesan === 'Perintah tidak dikenal.' ? { pesan: 'Kode.gs di Google Sheets masih versi lama. Perbarui dulu, lalu coba lagi.' } : e; }
-  };
+  const kirimGudang = isi => perintahBaru('gudang', isi);
   $('tt2').onclick = async () => {
     const kode = $('g-kd').value.trim().toUpperCase().replace(/\s+/g, ''), nama = $('g-nm').value.trim().replace(/\s+/g, ' ').toUpperCase(), l = $('ttk').value.trim() ? bacaTitik($('ttk').value) : null;
     if (!/^[A-Z0-9]{2,12}$/.test(kode)) return kataForm('Isi kode gudang, hanya huruf dan angka. Contoh: SOG40.', 1);
