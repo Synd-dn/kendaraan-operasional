@@ -21,7 +21,7 @@
     const perlu = n && n.trip + n.muatan > 0 && (!t || hari >= INGATKAN);
     $('cs1').textContent = (n ? `Di perangkat ini ada ${angka(n.trip)} trip, ${angka(n.foto)} foto, dan ${angka(n.muatan)} catatan qty. ` : '') + (t ? `Terakhir diunduh ${waktu(t)}.` : 'Belum pernah diunduh.');
     $('cs1').style.color = perlu ? 'var(--red)' : '';
-    $('ci2').hidden = !perlu; $('ci2').textContent = t ? `Cadangan terakhir ${hari} hari lalu. Unduh lagi di Cadangan data, paling bawah.` : 'Data belum pernah dicadangkan. Unduh di Cadangan data, paling bawah.';
+    $('ci2').hidden = !perlu; $('ci2').textContent = t ? `Cadangan terakhir ${hari} hari lalu. Unduh lagi di bawah ini.` : 'Data belum pernah dicadangkan. Unduh di bawah ini.';
     const s = await window.arsip.salinan().catch(() => []);
     $('ch1').innerHTML = s.map(x => `<option value="${Number(x.id)}">${waktu(x.id)}, ${x.trip} trip, ${x.muatan} qty</option>`).join('');
     $('cw').hidden = !s.length;
@@ -50,12 +50,13 @@
   const orang = a => Array.isArray(a) && a.every(o => o && teks(o.nama) && (o.qty === undefined || o.qty === null || Number.isFinite(o.qty)));
   // Isi file diperiksa dulu, supaya file rusak atau file lain tidak merusak data yang ada.
   const periksa = d => {
-    const trip = (d.trip || []).filter(t => t && ID.test(t.id) && teks(t.supir) && teks(t.plat) && window.arsip.GUDANG.includes(t.gudang) && Number.isFinite(t.waktu) && Number.isFinite(t.kirim) && ['cek', 'sah', 'tolak'].includes(t.status) && teks(t.alasan || ''));
+    const gudang = (d.gudang || []).filter(g => g && /^[A-Z0-9]{2,12}$/.test(g.kode) && teks(g.nama)), kenal = [...window.arsip.gudang(), ...gudang.map(g => g.kode)];
+    const trip = (d.trip || []).filter(t => t && ID.test(t.id) && teks(t.supir) && teks(t.plat) && kenal.includes(t.gudang) && Number.isFinite(t.waktu) && Number.isFinite(t.kirim) && ['cek', 'sah', 'tolak'].includes(t.status) && teks(t.alasan || ''));
     const muatan = (d.muatan || []).filter(m => m && TANGGAL.test(m.hari) && teks(m.plat) && m.id === m.hari + '|' + m.plat && orang(m.akun));
     const tim = (d.tim || []).filter(t => t && teks(t.plat) && orang(t.akun));
     const kendaraan = Object.fromEntries(Object.entries(d.kendaraan || {}).filter(([id, x]) => /^([A-Z]{1,2}\d{1,4}[A-Z]{0,3}|TIMMOTOR[A-Z0-9]+)$/.test(id) && x && JENIS.includes(x.jenis)));
     const masuk = trip.length + muatan.length + tim.length + Object.keys(kendaraan).length, semua = (d.trip || []).length + (d.muatan || []).length + (d.tim || []).length + Object.keys(d.kendaraan || {}).length;
-    return { data: { trip, muatan, tim, kendaraan }, masuk, buang: semua - masuk };
+    return { data: { trip, muatan, tim, kendaraan, gudang }, masuk, buang: semua - masuk };
   };
   const batal = () => { siap = null; $('cr').textContent = 'Pulihkan dari file'; };
   $('cr').onclick = async () => {
@@ -64,7 +65,7 @@
     try {
       if (window.SRV) { await window.pulihkanKendaraan(data.kendaraan); kabar(`${angka(Object.keys(data.kendaraan).length)} data kendaraan masuk ke Google Sheets.${data.trip.length + data.muatan.length ? ' Trip dan qty di file ini tidak dikirim.' : ''}`); $('cr').disabled = false; return; }
       await window.arsip.buatSalinan(true); // kalau ternyata salah file, masih bisa dikembalikan
-      await window.pulihkanKendaraan(data.kendaraan); await window.arsip.pulihkan(data);
+      window.arsip.tambahGudang(data.gudang); await window.pulihkanKendaraan(data.kendaraan); await window.arsip.pulihkan(data);
       const ada = new Set(data.trip.map(t => t.id)); let n = 0;
       for (const f of foto) { const id = f.nama.slice(5, -4); if (ada.has(id)) { await window.arsip.simpanFoto(id, f.ambil('image/jpeg')); n++; } }
       await window.arsip.segar(); await tulisStatus();
@@ -94,12 +95,12 @@
     yakin = false; $('ch2').textContent = 'Kembalikan';
     try {
       const s = await window.arsip.ambilSalinan(Number($('ch1').value)); if (!s) throw 0;
-      await window.arsip.buatSalinan(true); await window.pulihkanKendaraan(s.kendaraan || {}); await window.arsip.pulihkan(s); await window.arsip.segar(); await tulisStatus();
+      await window.arsip.buatSalinan(true); window.arsip.tambahGudang(s.gudang || []); await window.pulihkanKendaraan(s.kendaraan || {}); await window.arsip.pulihkan(s); await window.arsip.segar(); await tulisStatus();
       kabar('Data sudah dikembalikan ke salinan ' + waktu(s.id) + '.');
     } catch (e) { kabar((e && e.pesan) || 'Gagal mengembalikan salinan.'); }
   };
   $('ch1').onchange = () => { yakin = false; $('ch2').textContent = 'Kembalikan'; };
-  $('cad').querySelector('details').ontoggle = tulisStatus;
+  $('d-n3').addEventListener('click', tulisStatus);
   addEventListener('arsip', tulisStatus); setTimeout(tulisStatus, 1500);
 
   // ---------- Versi baru ----------
